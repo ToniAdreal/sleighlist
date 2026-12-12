@@ -95,3 +95,12 @@ footer a { color: var(--deep); }
   background: var(--red); color: #fff; border-radius: 50%;
   text-align: center; font-weight: bold;
 }
+
+.guest-link { margin-top: 18px; padding: 14px 16px; background: #e7f6ec; border: 2px solid #0e5a3a; border-radius: 12px; }
+.guest-link h3 { margin: 0; color: var(--pine); }
+.guest-link p { margin: 6px 0 10px; }
+.owner-link { margin-top: 16px; padding: 10px 14px; background: #fff8e1; border: 1px solid #e5d5b8; border-radius: 10px; }
+.owner-link summary { font-weight: bold; color: var(--deep); cursor: pointer; }
+@media (max-width: 480px) {
+  .linkbox { flex-direction: column; align-items: stretch; }
+}
