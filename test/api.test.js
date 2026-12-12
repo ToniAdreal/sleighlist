@@ -25,7 +25,7 @@ test('create list requires owner_name and title', async () => {
 
 test('full flow: create, add items, share, claim, no spoilers', async () => {
   // create
-  let r = await post('/api/lists', { owner_name: 'Toni', title: "Toni's Christmas", occasion: 'Christmas 2026' });
+  let r = await post('/api/lists', { owner_name: 'Alex', title: "Alex's Christmas", occasion: 'Christmas 2026' });
   assert.equal(r.status, 201);
   const { owner_url, share_url } = await r.json();
   assert.ok(owner_url.startsWith('/o/'));
@@ -53,32 +53,37 @@ test('full flow: create, add items, share, claim, no spoilers', async () => {
   assert.equal(view.items[0].claimed, false);
   assert.ok(!('claimer_name' in view.items[0]));
 
+  // A guest must have the correct list link to claim an item.
+  const other = await (await post('/api/lists', { owner_name: 'Guest', title: 'Other list' })).json();
+  const otherSlug = other.share_url.slice(3);
+  assert.equal((await post(`/api/lists/${otherSlug}/items/${item1}/claim`, { name: 'Guest' })).status, 404);
+
   // claim item 1
-  r = await post(`/api/items/${item1}/claim`, { name: 'Xudong', message: 'blue one' });
+  r = await post(`/api/lists/${slug}/items/${item1}/claim`, { name: 'Riley', message: 'blue one' });
   assert.equal(r.status, 201);
   const claim = await r.json();
   assert.ok(claim.claim_code);
 
   // double claim rejected
-  r = await post(`/api/items/${item1}/claim`, { name: 'Someone else' });
+  r = await post(`/api/lists/${slug}/items/${item1}/claim`, { name: 'Someone else' });
   assert.equal(r.status, 409);
 
   // share view now shows claimed flag but no identity
   view = await (await get(`/api/lists/${slug}`)).json();
   assert.equal(view.items[0].claimed, true);
   assert.equal(view.items[1].claimed, false);
-  assert.ok(JSON.stringify(view).includes('Xudong') === false);
+  assert.ok(JSON.stringify(view).includes('Riley') === false);
 
   // owner view: aggregate count only, no identity, no per-item claim flags
   const owner = await (await get(`/api/owner/${token}`)).json();
   assert.equal(owner.gifts_claimed_total, 1);
-  assert.ok(JSON.stringify(owner).includes('Xudong') === false);
+  assert.ok(JSON.stringify(owner).includes('Riley') === false);
   assert.ok(!('claimed' in owner.items[0]));
 
   // claimer view
   const mine = await (await get(`/api/claims/${claim.claim_code}`)).json();
   assert.equal(mine.item_title, 'Espresso machine');
-  assert.equal(mine.claimer_name, 'Xudong');
+  assert.equal(mine.claimer_name, 'Riley');
 
   // release claim, item reopens
   r = await del(`/api/claims/${claim.claim_code}`);
@@ -87,7 +92,7 @@ test('full flow: create, add items, share, claim, no spoilers', async () => {
   assert.equal(view.items[0].claimed, false);
 
   // claim item 2, then owner deletes it: claim view degrades gracefully
-  r = await post(`/api/items/${item2}/claim`, { name: 'Ma' });
+  r = await post(`/api/lists/${slug}/items/${item2}/claim`, { name: 'Casey' });
   const c2 = await r.json();
   r = await del(`/api/owner/${token}/items/${item2}`);
   assert.equal(r.status, 200);
@@ -111,6 +116,8 @@ test('owner token and share slug are not interchangeable', async () => {
 test('serves SPA and assets', async () => {
   const home = await get('/');
   assert.equal(home.status, 200);
+  assert.equal(home.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.match(await home.text(), /SleighList/);
   for (const p of ['/l/abc', '/o/abc', '/c/abc']) {
     const r = await get(p);
