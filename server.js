@@ -42,7 +42,7 @@ function openDb(dbPath) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_items_list ON items(list_id);
-    CREATE INDEX IF NOT EXISTS idx_claims_item ON claims(item_id, active);
+    CREATE UNIQUE INDEX IF NOT EXISTS one_active_claim ON claims(item_id) WHERE active = 1;
   `);
   return db;
 }
@@ -166,11 +166,12 @@ function createApp(db) {
     }
 
     // Claim an item
-    r = m(/^\/api\/items\/(\d+)\/claim$/);
+    r = m(/^\/api\/lists\/([A-Za-z0-9_-]+)\/items\/(\d+)\/claim$/);
     if (req.method === 'POST' && r) {
-      const item = q.itemById.get(Number(r[1]));
-      if (!item) return json(res, 404, { error: 'item not found' });
       const b = await readBody(req);
+      const list = q.listBySlug.get(r[1]);
+      const item = q.itemById.get(Number(r[2]));
+      if (!list || !item || item.list_id !== list.id) return json(res, 404, { error: 'item not found' });
       const name = str(b.name, 60);
       const message = str(b.message, 200);
       if (!name) return json(res, 400, { error: 'name is required' });
@@ -179,7 +180,8 @@ function createApp(db) {
       try {
         q.insertClaim.run(item.id, name, message, code);
       } catch (e) {
-        return json(res, 409, { error: 'already claimed' });
+        if (q.activeClaimOfItem.get(item.id)) return json(res, 409, { error: 'already claimed' });
+        throw e;
       }
       return json(res, 201, { claim_code: code, claim_url: `/c/${code}` });
     }
@@ -208,20 +210,24 @@ function createApp(db) {
   const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
+      const url = new URL(req.url, 'http://localhost');
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
       // SPA routes serve index.html; assets served from /public
       const file = url.pathname === '/' || /^\/(l|o|c)\//.test(url.pathname) ? 'index.html' : url.pathname.slice(1);
       const p = path.normalize(path.join(PUBLIC_DIR, file));
-      if (!p.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+      if (!p.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
       fs.readFile(p, (err, data) => {
         if (err) { res.writeHead(404); return res.end('not found'); }
         res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' });
         res.end(data);
       });
     } catch (e) {
-      json(res, e.message === 'invalid JSON' || e.message === 'body too large' ? 400 : 500, { error: e.message });
+      const invalid = e.message === 'invalid JSON' || e.message === 'body too large';
+      json(res, invalid ? 400 : 500, { error: invalid ? e.message : 'internal server error' });
     }
   });
   return server;
