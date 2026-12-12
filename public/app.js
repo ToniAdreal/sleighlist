@@ -46,7 +46,7 @@ function viewHome() {
   document.title = 'SleighList - no-spoilers gift lists';
   app.replaceChildren(h(`
     <h1>🎁 SleighList</h1>
-    <p class="tagline">Share a gift list. Friends claim gifts secretly. You see nothing until wrapping day.</p>
+    <p class="tagline">Share a gift list. Friends claim gifts secretly. Your owner view hides who claimed what.</p>
     <div class="card">
       <h2>How it works</h2>
       <ol class="steps">
@@ -59,9 +59,9 @@ function viewHome() {
       <h2>Start your list</h2>
       <form id="create">
         <label for="name">Your name</label>
-        <input id="name" required maxlength="60" placeholder="e.g. Toni">
+        <input id="name" required maxlength="60" placeholder="e.g. Alex">
         <label for="title">List title</label>
-        <input id="title" required maxlength="120" placeholder="e.g. Toni's Christmas 2026">
+        <input id="title" required maxlength="120" placeholder="e.g. Winter gift swap">
         <label for="occasion">Occasion (optional)</label>
         <input id="occasion" maxlength="120" placeholder="Christmas, birthday, Secret Santa...">
         <button type="submit">Make my list</button>
@@ -124,14 +124,14 @@ async function viewShare(slug) {
     } else {
       const b = document.createElement('button');
       b.textContent = 'Claim this';
-      b.onclick = () => claimForm(it, b, row);
+      b.onclick = () => claimForm(slug, it, b, row);
       row.append(h(`<span class="badge open">Up for grabs</span>`), b);
     }
     box.append(row);
   }
 }
 
-function claimForm(item, btn, row) {
+function claimForm(slug, item, btn, row) {
   btn.disabled = true;
   const f = document.createElement('form');
   f.innerHTML = `
@@ -147,7 +147,7 @@ function claimForm(item, btn, row) {
     const msg = f.querySelector('.msg');
     msg.replaceChildren();
     try {
-      const r = await api(`/api/items/${item.id}/claim`, { method: 'POST', body: {
+      const r = await api(`/api/lists/${slug}/items/${item.id}/claim`, { method: 'POST', body: {
         name: f.querySelectorAll('input')[0].value,
         message: f.querySelectorAll('input')[1].value,
       }});
