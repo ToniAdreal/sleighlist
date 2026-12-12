@@ -1,0 +1,12 @@
+{
+  "name": "sleighlist",
+  "version": "0.1.0",
+  "private": true,
+  "description": "No-spoilers gift lists: friends claim gifts secretly, the owner sees nothing until wrapping day.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/api.test.js"
+  },
+  "engines": { "node": ">=22.5.0" }
+}
