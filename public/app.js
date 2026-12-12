@@ -18,25 +18,25 @@ async function api(path, opts = {}) {
 
 const abs = (p) => location.origin + p;
 
-function copyBtn(text) {
+function copyBtn(text, label = 'Copy') {
   const b = document.createElement('button');
   b.className = 'secondary';
-  b.textContent = 'Copy';
+  b.textContent = label;
   b.style.marginTop = '0';
   b.onclick = async () => {
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied!'; }
     catch { b.textContent = text; }
-    setTimeout(() => (b.textContent = 'Copy'), 1500);
+    setTimeout(() => (b.textContent = label), 1500);
   };
   return b;
 }
 
-function linkBox(url, label) {
+function linkBox(url, label, copyLabel) {
   const div = document.createElement('div');
   div.className = 'linkbox';
   const c = document.createElement('code');
   c.textContent = url;
-  div.append(c, copyBtn(url));
+  div.append(c, copyBtn(url, copyLabel));
   if (label) { const w = document.createElement('div'); w.append(document.createTextNode(label), div); return w; }
   return div;
 }
@@ -82,12 +82,19 @@ function viewHome() {
       const card = document.createElement('div');
       card.className = 'card';
       card.append(h(`<h2>Your list is ready 🎄</h2>
-        <p class="small">Save your private owner link. It is the only way to manage your list.</p>`));
-      card.append(linkBox(abs(r.owner_url), 'Owner link (keep secret):'));
-      card.append(linkBox(abs(r.share_url), 'Share link (send to friends):'));
+        <p>Open your private list and add a gift before you send the guest link.</p>`));
+      const guest = document.createElement('section');
+      guest.className = 'guest-link';
+      guest.append(h(`<h3>Send this link to friends</h3><p>Friends use it to view and claim gifts.</p>`));
+      guest.append(linkBox(abs(r.share_url), null, 'Copy guest link'));
+      const owner = document.createElement('details');
+      owner.className = 'owner-link';
+      owner.append(h(`<summary>Private owner link: do not share</summary>
+        <p>Anyone with this link can edit your list. Save it for yourself only.</p>`));
+      owner.append(linkBox(abs(r.owner_url), null, 'Copy private link'));
       const go = document.createElement('a');
-      go.className = 'btn'; go.href = r.owner_url; go.textContent = 'Open my list';
-      card.append(go);
+      go.className = 'btn'; go.href = r.owner_url; go.textContent = 'Open my private list';
+      card.append(go, guest, owner);
       app.append(card);
       card.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
@@ -194,7 +201,7 @@ async function viewOwner(tokenParam) {
     </div>
     <div class="card"><h2>Your gifts</h2><div id="items"></div></div>
   `));
-  document.getElementById('sharebox').append(linkBox(abs(data.share_url)));
+  document.getElementById('sharebox').append(linkBox(abs(data.share_url), null, 'Copy guest link'));
 
   const itemsBox = document.getElementById('items');
   const renderItems = () => {
