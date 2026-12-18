@@ -48,6 +48,7 @@ function openDb(dbPath) {
 }
 
 const token = (n) => crypto.randomBytes(n).toString('base64url');
+const { suggestGifts } = require('./suggest');
 
 function json(res, status, body) {
   const data = JSON.stringify(body);
@@ -154,6 +155,18 @@ function createApp(db) {
       if (!validUrl(iurl)) return json(res, 400, { error: 'url must start with http:// or https://' });
       const info = q.insertItem.run(list.id, title, iurl, note);
       return json(res, 201, { id: Number(info.lastInsertRowid) });
+    }
+
+    // AI gift ideas for the owner (Nebius Token Factory, library fallback)
+    r = m(/^\/api\/owner\/([A-Za-z0-9_-]+)\/suggest$/);
+    if (req.method === 'POST' && r) {
+      const list = q.listByToken.get(r[1]);
+      if (!list) return json(res, 404, { error: 'list not found' });
+      const b = await readBody(req);
+      const interests = Array.isArray(b.interests) ? b.interests.slice(0, 8).map((s) => str(s, 40)).filter(Boolean) : [];
+      const budgetCap = Number.isFinite(b.budget_cap) ? Math.max(0, Math.min(10000, b.budget_cap)) : 0;
+      const out = await suggestGifts({ interests, budgetCap });
+      return json(res, 200, out);
     }
 
     // Owner deletes item

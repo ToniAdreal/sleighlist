@@ -131,3 +131,36 @@ test('serves SPA and assets', async () => {
   // path traversal blocked
   assert.equal((await get('/../server.js')).status, 404);
 });
+
+test('suggest returns library ideas without a Nebius key', async () => {
+  const { suggestGifts } = require('../suggest');
+  const out = await suggestGifts({ interests: ['books'], budgetCap: 25 });
+  assert.equal(out.source, 'library');
+  assert.ok(out.suggestions.length > 0);
+  assert.ok(out.suggestions.every((s) => s.estPrice <= 25));
+});
+
+test('suggest uses Nebius Token Factory when a key is configured', async () => {
+  const { suggestGifts } = require('../suggest');
+  process.env.NEBIUS_API_KEY = 'test-key';
+  try {
+    const fakeFetch = async (url, opts) => {
+      assert.match(String(url), /api\.tokenfactory\.nebius\.com\/v1\/chat\/completions/);
+      assert.equal(opts.headers.authorization, 'Bearer test-key');
+      return {
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: '[{"title":"Nebius pick","why":"fits","estPrice":20,"tags":["books"]}]' } }] }),
+      };
+    };
+    const out = await suggestGifts({ interests: ['books'], budgetCap: 25 }, fakeFetch);
+    assert.equal(out.source, 'nebius');
+    assert.equal(out.suggestions[0].title, 'Nebius pick');
+  } finally {
+    delete process.env.NEBIUS_API_KEY;
+  }
+});
+
+test('suggest endpoint requires a valid owner token', async () => {
+  const res = await fetch(`${base}/api/owner/nope/suggest`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(res.status, 404);
+});

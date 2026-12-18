@@ -104,3 +104,9 @@ footer a { color: var(--deep); }
 @media (max-width: 480px) {
   .linkbox { flex-direction: column; align-items: stretch; }
 }
+
+/* v2: loading progress + link clarity */
+.progress { height: 10px; border-radius: 999px; background: rgba(255,255,255,.18); overflow: hidden; margin: 12px 0; }
+.progress-bar { height: 100%; width: 8%; border-radius: 999px; background: #ffd166; transition: width .5s ease; }
+.guest-link { border: 2px solid #ffd166; border-radius: 12px; padding: 12px; margin-top: 12px; }
+.loading-card { text-align: left; }

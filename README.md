@@ -22,3 +22,14 @@ one. For demo-only hosting with temporary storage, use sample names and gifts. R
 SLEIGHLIST_DB.
 
 Built for Merry Shipmas 2026 (Open build).
+
+## AI gift ideas (Nebius Token Factory)
+
+The owner page can suggest gifts matched to interests and a budget cap.
+Suggestions come from Nebius Token Factory (`api.tokenfactory.nebius.com`,
+OpenAI-compatible chat completions) when `NEBIUS_API_KEY` is set on the
+server; see `suggest.js`. Without a key the server answers from a curated
+library and labels the source honestly. Tests cover both paths
+(`npm test`).
+
+[![Built with Nebius Token Factory](https://img.shields.io/badge/Built%20with-Nebius%20Token%20Factory-5b3df5)](https://docs.tokenfactory.nebius.com/)

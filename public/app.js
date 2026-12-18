@@ -18,6 +18,32 @@ async function api(path, opts = {}) {
 
 const abs = (p) => location.origin + p;
 
+/* Loading state with progress: the free demo server can take up to a
+   minute to wake, so show elapsed time instead of a blank screen. */
+function showLoading(label = 'Loading your list') {
+  const started = Date.now();
+  app.replaceChildren(h(`
+    <div class="card loading-card" role="status" aria-live="polite">
+      <h2>🎁 ${esc(label)}…</h2>
+      <div class="progress"><div class="progress-bar" id="pbar"></div></div>
+      <p class="small" id="ptext">Connecting…</p>
+    </div>`));
+  const bar = document.getElementById('pbar');
+  const text = document.getElementById('ptext');
+  const tick = setInterval(() => {
+    const s = Math.round((Date.now() - started) / 1000);
+    if (bar) bar.style.width = `${Math.min(92, 8 + s * 2)}%`;
+    if (text) {
+      text.textContent = s < 4
+        ? 'Connecting…'
+        : s < 20
+          ? `Still loading (${s}s). The demo server is waking up.`
+          : `Almost there (${s}s). Free demo servers can take up to a minute on first load.`;
+    }
+  }, 500);
+  return () => clearInterval(tick);
+}
+
 function copyBtn(text, label = 'Copy') {
   const b = document.createElement('button');
   b.className = 'secondary';
@@ -66,9 +92,30 @@ function viewHome() {
         <input id="occasion" maxlength="120" placeholder="Christmas, birthday, Secret Santa...">
         <button type="submit">Make my list</button>
       </form>
+      <button type="button" class="secondary" id="sample">Try a sample list in one click</button>
       <div id="msg"></div>
     </div>
   `));
+  document.getElementById('sample').onclick = async () => {
+    const msg = document.getElementById('msg');
+    msg.replaceChildren(h(`<p class="small">Making your sample list…</p>`));
+    try {
+      const r = await api('/api/lists', { method: 'POST', body: {
+        owner_name: 'Sample Santa', title: 'Sample: Winter gift swap', occasion: 'Christmas',
+      }});
+      const tokenParam = r.owner_url.split('/').pop();
+      for (const gift of [
+        { title: 'Pour-over coffee set', note: 'the ceramic one' },
+        { title: 'Trail snack box', note: 'no nuts please' },
+        { title: 'Sketch starter set', note: 'pocket size' },
+      ]) {
+        await api(`/api/owner/${tokenParam}/items`, { method: 'POST', body: gift });
+      }
+      location.href = r.owner_url;
+    } catch (err) {
+      msg.replaceChildren(h(`<div class="error">${esc(err.message)}</div>`));
+    }
+  };
   document.getElementById('create').onsubmit = async (e) => {
     e.preventDefault();
     const msg = document.getElementById('msg');
@@ -85,7 +132,7 @@ function viewHome() {
         <p>Open your private list and add a gift before you send the guest link.</p>`));
       const guest = document.createElement('section');
       guest.className = 'guest-link';
-      guest.append(h(`<h3>Send this link to friends</h3><p>Friends use it to view and claim gifts.</p>`));
+      guest.append(h(`<h3>Send this one to friends 👉</h3><p>This is the only link friends need. They use it to view and claim gifts.</p>`));
       guest.append(linkBox(abs(r.share_url), null, 'Copy guest link'));
       const owner = document.createElement('details');
       owner.className = 'owner-link';
@@ -105,9 +152,11 @@ function viewHome() {
 
 /* ---------- Share view: claim gifts ---------- */
 async function viewShare(slug) {
+  const done = showLoading('Loading this gift list');
   let data;
   try { data = await api(`/api/lists/${slug}`); }
-  catch { app.replaceChildren(h(`<div class="card"><h2>List not found</h2><p>Check the link and try again.</p></div>`)); return; }
+  catch { done(); app.replaceChildren(h(`<div class="card"><h2>List not found</h2><p>Check the link and try again.</p></div>`)); return; }
+  done();
   document.title = `${data.title} - SleighList`;
   const wrap = h(`
     <h1>🎁 ${esc(data.title)}</h1>
@@ -159,7 +208,7 @@ function claimForm(slug, item, btn, row) {
         message: f.querySelectorAll('input')[1].value,
       }});
       f.replaceChildren(h(`<div class="success">
-        Claimed! 🎉 Save your private claim link to view or release it later:
+        Claimed! 🎉 This is your private claim link. Save it to view or release your claim later. It is only for you, not the link you share with friends:
       </div>`));
       f.append(linkBox(abs(r.claim_url)));
       const badge = row.querySelector('.badge.open');
@@ -174,9 +223,11 @@ function claimForm(slug, item, btn, row) {
 
 /* ---------- Owner view ---------- */
 async function viewOwner(tokenParam) {
+  const done = showLoading('Loading your private list');
   let data;
   try { data = await api(`/api/owner/${tokenParam}`); }
-  catch { app.replaceChildren(h(`<div class="card"><h2>List not found</h2><p>Check your owner link and try again.</p></div>`)); return; }
+  catch { done(); app.replaceChildren(h(`<div class="card"><h2>List not found</h2><p>Check your owner link and try again.</p></div>`)); return; }
+  done();
   document.title = `${data.title} (owner) - SleighList`;
   app.replaceChildren(h(`
     <h1>🎁 ${esc(data.title)}</h1>
@@ -184,7 +235,20 @@ async function viewOwner(tokenParam) {
     <div class="banner">🤫 No spoilers: you can see your gifts, but never who claimed what. So far, <strong>${data.gifts_claimed_total}</strong> gift${data.gifts_claimed_total === 1 ? ' has' : 's have'} been claimed by your elves.</div>
     <div class="card">
       <h2>Share your list</h2>
+      <p class="small">Send this one to friends 👉 It is the only link they need.</p>
       <div id="sharebox"></div>
+    </div>
+    <div class="card">
+      <h2>✨ AI gift ideas</h2>
+      <p class="small">Stuck on what to add? Get ideas matched to interests and budget, powered by Nebius Token Factory.</p>
+      <form id="suggest">
+        <label for="sinterests">Interests (comma separated)</label>
+        <input id="sinterests" maxlength="200" placeholder="books, coffee, outdoors">
+        <label for="sbudget">Budget cap in USD (optional)</label>
+        <input id="sbudget" type="number" min="0" max="10000" placeholder="25">
+        <button type="submit">Suggest gifts</button>
+      </form>
+      <div id="suggestions"></div>
     </div>
     <div class="card">
       <h2>Add a gift</h2>
@@ -227,6 +291,37 @@ async function viewOwner(tokenParam) {
     }
   };
   renderItems();
+
+  document.getElementById('suggest').onsubmit = async (e) => {
+    e.preventDefault();
+    const box = document.getElementById('suggestions');
+    box.replaceChildren(h(`<p class="small">Thinking…</p>`));
+    try {
+      const r = await api(`/api/owner/${tokenParam}/suggest`, { method: 'POST', body: {
+        interests: document.getElementById('sinterests').value.split(',').map((s) => s.trim()).filter(Boolean),
+        budget_cap: Number(document.getElementById('sbudget').value) || 0,
+      }});
+      box.replaceChildren();
+      box.append(h(`<p class="small">Source: ${r.source === 'nebius' ? 'Nebius AI (Token Factory)' : 'curated library'}</p>`));
+      for (const s of r.suggestions) {
+        const row = document.createElement('div');
+        row.className = 'item';
+        row.append(h(`<div class="grow"><div class="title">${esc(s.title)}</div><div class="note">${esc(s.why)} · ~$${esc(s.estPrice)}</div></div>`));
+        const add = document.createElement('button');
+        add.className = 'secondary'; add.textContent = 'Add to list'; add.style.marginTop = '0';
+        add.onclick = async () => {
+          const created = await api(`/api/owner/${tokenParam}/items`, { method: 'POST', body: { title: s.title, note: s.why } });
+          data.items.push({ id: created.id, title: s.title, url: '', note: s.why });
+          renderItems();
+          add.textContent = 'Added ✓'; add.disabled = true;
+        };
+        row.append(add);
+        box.append(row);
+      }
+    } catch (err) {
+      box.replaceChildren(h(`<div class="error">${esc(err.message)}</div>`));
+    }
+  };
 
   document.getElementById('add').onsubmit = async (e) => {
     e.preventDefault();
