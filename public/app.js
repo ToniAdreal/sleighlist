@@ -44,30 +44,35 @@ function linkBox(url, label, copyLabel) {
 /* ---------- Home: create a list ---------- */
 function viewHome() {
   document.title = 'SleighList - no-spoilers gift lists';
+  document.body.classList.add('home');
   app.replaceChildren(h(`
-    <h1>🎁 SleighList</h1>
-    <p class="tagline">Share a gift list. Friends claim gifts secretly. Your owner view hides who claimed what.</p>
-    <div class="card">
-      <h2>How it works</h2>
-      <ol class="steps">
-        <li>Make your list and add the gifts you'd love.</li>
-        <li>Share one link with family and friends.</li>
-        <li>They claim gifts secretly, so no duplicates and no spoilers for you.</li>
-      </ol>
-    </div>
-    <div class="card">
-      <h2>Start your list</h2>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">The no-spoiler gift list</p>
+        <h1>The surprise<br class="desktop-break"> stays sealed.</h1>
+        <p class="intro">One list for the gifts you want. Friends claim in secret, so nobody buys the same thing twice.</p>
+        <a class="button hero-cta" href="#create-list">Make my list</a>
+      </div>
+      <picture class="hero-art">
+        <source media="(max-width: 720px)" srcset="/assets/hero-mobile.webp">
+        <img src="/assets/hero-desktop.webp" alt="" width="647" height="518" fetchpriority="high">
+      </picture>
+    </section>
+    <section id="how" class="how" aria-label="How it works">
+      <article><img src="/assets/gift.webp" alt="" width="108" height="108"><div><h2>Make a list</h2><p>Add the gifts you’d love to receive.</p></div></article>
+      <article><img src="/assets/share-envelope.webp" alt="" width="108" height="108"><div><h2>Share one link</h2><p>Send your list to friends and family.</p></div></article>
+      <article><img src="/assets/private-tag.webp" alt="" width="108" height="108"><div><h2>Keep the surprise</h2><p>Friends claim gifts without showing you who picked what.</p></div></article>
+    </section>
+    <section id="create-list" class="create-panel" aria-label="Start a gift list">
       <form id="create">
-        <label for="name">Your name</label>
-        <input id="name" required maxlength="60" placeholder="e.g. Alex">
-        <label for="title">List title</label>
-        <input id="title" required maxlength="120" placeholder="e.g. Winter gift swap">
-        <label for="occasion">Occasion (optional)</label>
-        <input id="occasion" maxlength="120" placeholder="Christmas, birthday, Secret Santa...">
+        <div class="field"><label for="name">Your name</label><input id="name" required maxlength="60" placeholder="Alex" autocomplete="off"></div>
+        <div class="field"><label for="title">List title</label><input id="title" required maxlength="120" placeholder="My Gift List" autocomplete="off"></div>
+        <div class="field"><label for="occasion">Occasion <span>(optional)</span></label><input id="occasion" maxlength="120" placeholder="Birthday" autocomplete="off"></div>
         <button type="submit">Make my list</button>
       </form>
-      <div id="msg"></div>
-    </div>
+      <p class="sample-note">Sample data only. Lists may reset.</p>
+      <div id="msg" aria-live="polite"></div>
+    </section>
   `));
   document.getElementById('create').onsubmit = async (e) => {
     e.preventDefault();
@@ -80,8 +85,9 @@ function viewHome() {
         occasion: document.getElementById('occasion').value,
       }});
       const card = document.createElement('div');
-      card.className = 'card';
-      card.append(h(`<h2>Your list is ready 🎄</h2>
+      card.className = 'card creation-result';
+      card.setAttribute('aria-live', 'polite');
+      card.append(h(`<p class="eyebrow">List created</p><h2>Your list is ready.</h2>
         <p>Open your private list and add a gift before you send the guest link.</p>`));
       const guest = document.createElement('section');
       guest.className = 'guest-link';
@@ -95,6 +101,7 @@ function viewHome() {
       const go = document.createElement('a');
       go.className = 'btn'; go.href = r.owner_url; go.textContent = 'Open my private list';
       card.append(go, guest, owner);
+      document.querySelector('.creation-result')?.remove();
       app.append(card);
       card.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
@@ -105,34 +112,36 @@ function viewHome() {
 
 /* ---------- Share view: claim gifts ---------- */
 async function viewShare(slug) {
+  app.className = 'portal portal-guest';
   let data;
   try { data = await api(`/api/lists/${slug}`); }
   catch { app.replaceChildren(h(`<div class="card"><h2>List not found</h2><p>Check the link and try again.</p></div>`)); return; }
   document.title = `${data.title} - SleighList`;
   const wrap = h(`
-    <h1>🎁 ${esc(data.title)}</h1>
-    <p class="tagline">${esc(data.occasion || 'A gift list')}</p>
-    <div class="banner">Pick a gift and claim it. The list owner can't see who claimed what, so surprises stay surprises. After you claim, you get a private link to view or release your claim.</div>
-    <div class="card" id="items"></div>
+    <div class="portal-title"><h1>${esc(data.title)}</h1></div>
+    ${data.occasion ? `<p class="eyebrow occasion">${esc(data.occasion)}</p>` : ''}
+    <p class="page-intro">Your choice stays a surprise.</p>
+    <p class="small guest-note">Claim a gift and keep your private link if you want to view or release the claim later.</p>
+    <div class="gift-list" id="items" aria-live="polite"></div>
   `);
   app.replaceChildren(wrap);
   const box = document.getElementById('items');
   if (!data.items.length) { box.append(h(`<p class="small">No gifts on this list yet. Check back soon!</p>`)); return; }
   for (const it of data.items) {
     const row = document.createElement('div');
-    row.className = 'item';
+    row.className = 'item card';
     row.append(h(`<div class="grow">
       <div class="title">${esc(it.title)}</div>
       ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
       ${it.url ? `<div class="note"><a href="${esc(it.url)}" target="_blank" rel="noopener">View product ↗</a></div>` : ''}
     </div>`));
     if (it.claimed) {
-      row.append(h(`<span class="badge claimed">Claimed 🎀</span>`));
+      row.append(h(`<span class="badge claimed">Claimed</span>`));
     } else {
       const b = document.createElement('button');
       b.textContent = 'Claim this';
       b.onclick = () => claimForm(slug, it, b, row);
-      row.append(h(`<span class="badge open">Up for grabs</span>`), b);
+      row.append(b);
     }
     box.append(row);
   }
@@ -141,13 +150,11 @@ async function viewShare(slug) {
 function claimForm(slug, item, btn, row) {
   btn.disabled = true;
   const f = document.createElement('form');
+  f.className = 'claim-form';
   f.innerHTML = `
-    <label>Your name</label>
-    <input required maxlength="60" placeholder="So friends know it's taken (kept secret from the owner)">
-    <label>Note to self (optional)</label>
-    <input maxlength="200" placeholder="e.g. get the blue one, size M">
-    <button type="submit">Claim it</button>
-    <div class="msg"></div>`;
+    <div class="field"><label for="claimer-${item.id}">Your name</label><input id="claimer-${item.id}" required maxlength="60" placeholder="Not shown on the gift list"></div>
+    <div class="field"><label for="claimnote-${item.id}">Note to self <span>(optional)</span></label><input id="claimnote-${item.id}" maxlength="200" placeholder="e.g. get the blue one, size M"></div>
+    <button type="submit">Claim it</button><div class="msg" aria-live="polite"></div>`;
   row.append(f);
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -159,12 +166,10 @@ function claimForm(slug, item, btn, row) {
         message: f.querySelectorAll('input')[1].value,
       }});
       f.replaceChildren(h(`<div class="success">
-        Claimed! 🎉 Save your private claim link to view or release it later:
+        Gift claimed. Save your private link to view or release it later:
       </div>`));
       f.append(linkBox(abs(r.claim_url)));
-      const badge = row.querySelector('.badge.open');
-      if (badge) { badge.className = 'badge claimed'; badge.textContent = 'Claimed 🎀'; }
-      btn.remove();
+      btn.replaceWith(h(`<span class="badge claimed">Claimed</span>`));
     } catch (err) {
       msg.append(h(`<div class="error">${esc(err.message)}</div>`));
       btn.disabled = false;
@@ -174,34 +179,37 @@ function claimForm(slug, item, btn, row) {
 
 /* ---------- Owner view ---------- */
 async function viewOwner(tokenParam) {
+  app.className = 'portal portal-owner';
   let data;
   try { data = await api(`/api/owner/${tokenParam}`); }
   catch { app.replaceChildren(h(`<div class="card"><h2>List not found</h2><p>Check your owner link and try again.</p></div>`)); return; }
   document.title = `${data.title} (owner) - SleighList`;
   app.replaceChildren(h(`
-    <h1>🎁 ${esc(data.title)}</h1>
-    <p class="tagline">Hi ${esc(data.owner_name)}, this is your private owner page.</p>
-    <div class="banner">🤫 No spoilers: you can see your gifts, but never who claimed what. So far, <strong>${data.gifts_claimed_total}</strong> gift${data.gifts_claimed_total === 1 ? ' has' : 's have'} been claimed by your elves.</div>
-    <div class="card">
-      <h2>Share your list</h2>
+    <div class="portal-title"><h1>${esc(data.title)}</h1><span class="badge private">Private owner view</span></div>
+    <section class="banner privacy"><span class="eyebrow">No spoilers</span><strong>${data.gifts_claimed_total} gift${data.gifts_claimed_total === 1 ? '' : 's'} claimed</strong><span class="sr-only">You can see only the total.</span></section>
+    <section class="card owner-share">
+      <div><h2>Share your list</h2><p>Let friends and family view and claim gifts.</p></div>
       <div id="sharebox"></div>
-    </div>
-    <div class="card">
+    </section>
+    <section class="card add-gift">
       <h2>Add a gift</h2>
       <form id="add">
-        <label for="gtitle">Gift</label>
-        <input id="gtitle" required maxlength="120" placeholder="e.g. Espresso machine">
-        <label for="gurl">Link (optional)</label>
-        <input id="gurl" maxlength="400" placeholder="https://...">
-        <label for="gnote">Note (optional)</label>
-        <input id="gnote" maxlength="300" placeholder="size, color, model...">
-        <button type="submit">Add to my list</button>
+        <label for="gtitle">Gift</label><input id="gtitle" required maxlength="120" placeholder="e.g. Espresso machine">
+        <label for="gurl">Link <span>(optional)</span></label><input id="gurl" maxlength="400" placeholder="https://...">
+        <label for="gnote">Note <span>(optional)</span></label><input id="gnote" maxlength="300" placeholder="size, color, model...">
+        <button type="submit">Add gift</button>
       </form>
-      <div id="msg"></div>
-    </div>
-    <div class="card"><h2>Your gifts</h2><div id="items"></div></div>
+      <div id="msg" aria-live="polite"></div>
+    </section>
+    <section class="owner-gifts"><h2>Your gifts</h2><div id="items" class="card" aria-live="polite"></div></section>
   `));
-  document.getElementById('sharebox').append(linkBox(abs(data.share_url), null, 'Copy guest link'));
+  const share = document.getElementById('sharebox');
+  share.append(copyBtn(abs(data.share_url), 'Copy guest link'));
+  const raw = document.createElement('details');
+  raw.className = 'guest-url';
+  const summary = document.createElement('summary'); summary.textContent = 'Show guest link';
+  const a = document.createElement('a'); a.href = data.share_url; a.textContent = abs(data.share_url);
+  raw.append(summary, a); share.append(raw);
 
   const itemsBox = document.getElementById('items');
   const renderItems = () => {
@@ -249,25 +257,27 @@ async function viewOwner(tokenParam) {
 
 /* ---------- Claim view ---------- */
 async function viewClaim(code) {
+  app.className = 'portal portal-claim';
   let data;
   try { data = await api(`/api/claims/${code}`); }
   catch { app.replaceChildren(h(`<div class="card"><h2>Claim not found</h2><p>It may have been released already.</p></div>`)); return; }
   document.title = 'Your claim - SleighList';
   app.replaceChildren(h(`
-    <h1>🎀 Your claim</h1>
-    <div class="card">
+    <div class="portal-title"><h1>Your claim</h1></div>
+    <div class="card claim-card">
+      <img class="claim-art" src="/assets/private-tag.webp" alt="" width="205" height="184">
       <h2>${esc(data.item_title)}</h2>
       <p>Claimed by <strong>${esc(data.claimer_name)}</strong></p>
       ${data.message ? `<p class="small">Note: ${esc(data.message)}</p>` : ''}
-      <p class="small">Releasing lets someone else claim this gift.</p>
-      <button class="danger" id="release">Release my claim</button>
-      <div id="msg"></div>
+      <p class="small claim-help">Keep this claim link private. Releasing lets someone else claim this gift.</p>
+      <button class="outline" id="release">Release my claim</button>
+      <div id="msg" aria-live="polite"></div>
     </div>
   `));
   document.getElementById('release').onclick = async () => {
     try {
       await api(`/api/claims/${code}`, { method: 'DELETE' });
-      app.replaceChildren(h(`<div class="card"><h2>Claim released</h2><p>The gift is up for grabs again. 🎄</p></div>`));
+      app.replaceChildren(h(`<div class="card"><h2>Claim released</h2><p>The gift is up for grabs again.</p></div>`));
     } catch (err) {
       document.getElementById('msg').append(h(`<div class="error">${esc(err.message)}</div>`));
     }

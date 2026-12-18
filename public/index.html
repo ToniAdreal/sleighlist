@@ -6,16 +6,18 @@
 <title>SleighList - no-spoilers gift lists</title>
 <meta name="description" content="Share a gift list. Friends claim gifts secretly. The owner page hides who claimed what.">
 <link rel="stylesheet" href="/app.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="icon" href="/assets/sleighlist-logo-icon.png">
 </head>
 <body>
-<div class="snow" aria-hidden="true"></div>
+<header class="site-header"><div class="header-inner">
+  <a class="logo" href="/" aria-label="SleighList home"><img src="/assets/sleighlist-logo-horizontal.png" alt="SleighList" width="212" height="67"></a>
+  <nav class="home-nav" aria-label="Home"> <a class="how-link" href="#how">How it works</a><a class="button outline" href="#create-list">Make a list</a></nav>
+</div></header>
 <main id="app">
   <noscript>SleighList needs JavaScript.</noscript>
 </main>
 <footer>
-  <p>Demo: use sample names and gifts only. Lists may reset.</p>
-  <p>Made for <a href="https://merryshipmas.com" rel="noopener">Merry Shipmas</a> · No spoilers, ever.</p>
+  <div class="footer-inner"><span>Made for <a href="https://merryshipmas.com" rel="noopener">Merry Shipmas</a></span><span>Demo only. Use sample names and gifts.</span></div>
 </footer>
 <script src="/app.js"></script>
 </body>
